@@ -2,20 +2,34 @@
 
 import pygame
 
-from config import WIDTH, HEIGHT, FPS, TITLE
+from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE
 from track import Track
+
+def draw_info_box(screen, font, tool, slot, message):
+    """Small white box at the bottom left with the tool, slot and last message."""
+    text = f"Tool: {tool}   Slot: track{slot}   {message}"
+    label = font.render(text, True, BLACK)
+
+    text_pos = (30, HEIGHT - 44)
+    box = label.get_rect(topleft=text_pos).inflate(20, 12)
+
+    pygame.draw.rect(screen, WHITE, box, border_radius=6)
+    pygame.draw.rect(screen, BLACK, box, width=1, border_radius=6)
+    screen.blit(label, text_pos)
 
 def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption(TITLE)
     clock = pygame.time.Clock()
+    font = pygame.font.SysFont("arial", 15)
 
     track = Track()
 
     drawing = False
     tool = "draw"
     slot = 1
+    message = ""
 
     running = True
     while running:
@@ -45,11 +59,13 @@ def main():
                     tool = "erase"
                 elif event.key == pygame.K_c:
                     track.clear()
+                    message = "Cleared"
                 elif event.key == pygame.K_s:                             # NEW: save
                     track.save(f"track{slot}")
-                    print(f"Saved track{slot}")
+                    message = f"Saved track{slot}"
 
         track.draw(screen)
+        draw_info_box(screen, font, tool, slot, message)
 
         pygame.display.flip()
         clock.tick(FPS)
