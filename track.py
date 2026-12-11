@@ -1,9 +1,8 @@
 """Drawing, erasing, saving and loading tracks."""
 
-import math
-import pygame
+import math, pygame, json, os
 
-from config import WIDTH, HEIGHT, GRASS, ROAD, ROAD_WIDTH, BORDER, BORDER_WIDTH
+from config import WIDTH, HEIGHT, GRASS, ROAD, ROAD_WIDTH, BORDER, BORDER_WIDTH, TRACKS_DIR
 
 TRANSPARENT = (0, 0, 0, 0)
 
@@ -13,19 +12,23 @@ class Track:
         self.surface = pygame.Surface((WIDTH, HEIGHT))
         self.mask = pygame.mask.Mask((WIDTH, HEIGHT))
         self.last_pos = None
+        self.path = []
         self.clear()
 
     def clear(self):
         """Remove all road."""
         self.road_layer.fill(TRANSPARENT)
         self.last_pos = None
-        self.rebuild()
+        self.needs_rebuild = True
+        self.path.clear()
 
     def paint(self, pos, erase=False):
         """Paint or erase road."""
         if erase:
             color = TRANSPARENT
-        else: color = ROAD
+        else: 
+            color = ROAD
+            self.path.append(pos)
 
         radius = ROAD_WIDTH // 2
 
@@ -35,7 +38,7 @@ class Track:
         pygame.draw.circle(self.road_layer, color, pos, radius)
 
         self.last_pos = pos
-        self.rebuild()
+        self.needs_rebuild = True
 
     def end_stroke(self):
         """Call when the mouse button is released."""
@@ -56,14 +59,35 @@ class Track:
             self.surface.blit(border_stamp, (dx, dy))
 
         self.surface.blit(self.road_layer, (0, 0))
+        self.needs_rebuild = False
+
+    def run_rebuild(self):
+        """Rebuild the track if it changed since last rebuild"""
+        if self.needs_rebuild:
+            self.rebuild()
 
     def draw(self, screen):
         """Copy the track picture onto the window."""
+        self.run_rebuild()
         screen.blit(self.surface, (0, 0))
 
     def is_road(self, x, y):
         """True if the pixel (x, y) is road. Outside the window counts as not road."""
+        self.run_rebuild()
+
         x, y = int(x), int(y)
         if x < 0 or y < 0 or x >= WIDTH or y >= HEIGHT:
             return False
         return self.mask.get_at((x, y)) == 1
+    
+    def save(self, name):
+        self.run_rebuild()
+
+        os.makedirs(TRACKS_DIR, exist_ok=True)
+
+        png_path = os.path.join(TRACKS_DIR, f"{name}.png")
+        pygame.image.save(self.surface, png_path)
+
+        json_path = os.path.join(TRACKS_DIR, f"{name}.json")
+        with open(json_path, "w") as f:
+            json.dump(self.path, f)

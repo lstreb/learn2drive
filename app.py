@@ -15,6 +15,7 @@ def main():
 
     drawing = False
     tool = "draw"
+    slot = 1
 
     running = True
     while running:
@@ -44,6 +45,9 @@ def main():
                     tool = "erase"
                 elif event.key == pygame.K_c:
                     track.clear()
+                elif event.key == pygame.K_s:                             # NEW: save
+                    track.save(f"track{slot}")
+                    print(f"Saved track{slot}")
 
         track.draw(screen)
 
