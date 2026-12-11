@@ -1,0 +1,69 @@
+"""Drawing, erasing, saving and loading tracks."""
+
+import math
+import pygame
+
+from config import WIDTH, HEIGHT, GRASS, ROAD, ROAD_WIDTH, BORDER, BORDER_WIDTH
+
+TRANSPARENT = (0, 0, 0, 0)
+
+class Track:
+    def __init__(self):
+        self.road_layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+        self.surface = pygame.Surface((WIDTH, HEIGHT))
+        self.mask = pygame.mask.Mask((WIDTH, HEIGHT))
+        self.last_pos = None
+        self.clear()
+
+    def clear(self):
+        """Remove all road."""
+        self.road_layer.fill(TRANSPARENT)
+        self.last_pos = None
+        self.rebuild()
+
+    def paint(self, pos, erase=False):
+        """Paint or erase road."""
+        if erase:
+            color = TRANSPARENT
+        else: color = ROAD
+
+        radius = ROAD_WIDTH // 2
+
+        if self.last_pos is not None:
+            pygame.draw.line(self.road_layer, color, self.last_pos, pos, ROAD_WIDTH)
+
+        pygame.draw.circle(self.road_layer, color, pos, radius)
+
+        self.last_pos = pos
+        self.rebuild()
+
+    def end_stroke(self):
+        """Call when the mouse button is released."""
+        self.last_pos = None
+
+    def rebuild(self):
+        """Rebuild the mask and the visible picture from road_layer."""
+        self.mask = pygame.mask.from_surface(self.road_layer)
+
+        border_stamp = self.mask.to_surface(setcolor=BORDER, unsetcolor=TRANSPARENT)
+
+        self.surface.fill(GRASS)
+
+        for i in range(12):
+            angle = math.radians(i * 30)
+            dx = round(BORDER_WIDTH * math.cos(angle))
+            dy = round(BORDER_WIDTH * math.sin(angle))
+            self.surface.blit(border_stamp, (dx, dy))
+
+        self.surface.blit(self.road_layer, (0, 0))
+
+    def draw(self, screen):
+        """Copy the track picture onto the window."""
+        screen.blit(self.surface, (0, 0))
+
+    def is_road(self, x, y):
+        """True if the pixel (x, y) is road. Outside the window counts as not road."""
+        x, y = int(x), int(y)
+        if x < 0 or y < 0 or x >= WIDTH or y >= HEIGHT:
+            return False
+        return self.mask.get_at((x, y)) == 1
