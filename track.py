@@ -9,7 +9,7 @@ TRANSPARENT = (0, 0, 0, 0)
 class Track:
     def __init__(self):
         self.road_layer = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
-        self.surface = pygame.Surface((WIDTH, HEIGHT))
+        self.surface = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         self.mask = pygame.mask.Mask((WIDTH, HEIGHT))
         self.last_pos = None
         self.path = []
@@ -91,3 +91,27 @@ class Track:
         json_path = os.path.join(TRACKS_DIR, f"{name}.json")
         with open(json_path, "w") as f:
             json.dump(self.path, f)
+
+    def load(self, name):
+        """Loads a saved track"""
+        png_path = os.path.join(TRACKS_DIR, f"{name}.png")
+        if not os.path.exists(png_path):
+            return False
+
+        image = pygame.image.load(png_path).convert()
+
+        road_mask = pygame.mask.from_threshold(image, ROAD, (6, 6, 6, 255))
+        self.road_layer = road_mask.to_surface(
+            setcolor=ROAD, unsetcolor=TRANSPARENT
+        ).convert_alpha()
+
+        json_path = os.path.join(TRACKS_DIR, f"{name}.json")
+        if os.path.exists(json_path):
+            with open(json_path) as f:
+                self.path = [tuple(p) for p in json.load(f)]
+        else:
+            self.path = []
+
+        self.last_pos = None
+        self.rebuild()
+        return True
