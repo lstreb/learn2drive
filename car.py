@@ -39,3 +39,27 @@ class Car:
     def change_direction(self, direction):
         """Turn the car. direction: -1 = left, 0 = straight, +1 = right."""
         self.angle = (self.angle + direction * TURN_SPEED) % 360
+    
+    def find_corners(self):
+        """Return the 4 corners of the car, rotated to its angle."""
+        angle = math.radians(self.angle)
+        cos_a = math.cos(angle)
+        sin_a = math.sin(angle)
+
+        half_length = CAR_LENGTH / 2
+        half_width = CAR_WIDTH / 2
+
+        result = []
+        for front in (1, -1):
+            for side in (1, -1):  
+                cx = self.x + front * half_length * cos_a - side * half_width * sin_a
+                cy = self.y + front * half_length * sin_a + side * half_width * cos_a
+                result.append((cx, cy))
+        return result
+    
+    def is_crashed(self, track):
+        """True if any corner of the car is off the road."""
+        for x, y in self.find_corners():
+            if not track.is_road(x, y):
+                return True
+        return False

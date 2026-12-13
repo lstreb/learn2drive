@@ -26,9 +26,9 @@ def main():
     font = pygame.font.SysFont("arial", 15)
 
     track = Track()
-    track.load("track1")                     # NOVO: começa com a pista 1
+    track.load("track1")
     car = Car()
-    car.reset(800, 127, 180)
+    car.reset(730, 215, 180)
 
     drawing = False
     tool = "draw"
@@ -64,17 +64,15 @@ def main():
                 elif event.key == pygame.K_c:
                     track.clear()
                     message = "Cleared"
-                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):   # NOVO: escolher o slot
-                    slot = event.key - pygame.K_0
                 elif event.key == pygame.K_s:
                     track.save(f"track{slot}")
                     message = f"Saved track{slot}"
-                elif event.key == pygame.K_l:                             # NOVO: carregar
+                elif event.key == pygame.K_l:
                     if track.load(f"track{slot}"):
                         message = f"Loaded track{slot}"
                     else:
                         message = f"track{slot} not found"
-                                                   # NOVO: bloco inteiro
+
         keys = pygame.key.get_pressed()
         direction = 0
         if keys[pygame.K_LEFT]:
@@ -83,6 +81,10 @@ def main():
             direction = 1
         car.change_direction(direction)
         car.update()
+
+        if car.is_crashed(track):
+            car.speed = 0
+            message = "Crash"
 
         track.draw(screen)
         car.draw(screen)
