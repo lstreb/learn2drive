@@ -4,6 +4,7 @@ import pygame
 
 from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE
 from track import Track
+from car import Car
 
 def draw_info_box(screen, font, tool, slot, message):
     """Small white box at the bottom left with the tool, slot and last message."""
@@ -25,6 +26,8 @@ def main():
     font = pygame.font.SysFont("arial", 15)
 
     track = Track()
+    car = Car()
+    car.reset(800, 127, 180)
 
     drawing = False
     tool = "draw"
@@ -60,11 +63,16 @@ def main():
                 elif event.key == pygame.K_c:
                     track.clear()
                     message = "Cleared"
-                elif event.key == pygame.K_s:                             # NEW: save
+                elif event.key == pygame.K_LEFT:
+                    car.angle -= 15
+                elif event.key == pygame.K_RIGHT:
+                    car.angle += 15
+                elif event.key == pygame.K_s:
                     track.save(f"track{slot}")
                     message = f"Saved track{slot}"
 
         track.draw(screen)
+        car.draw(screen)
         draw_info_box(screen, font, tool, slot, message)
 
         pygame.display.flip()
