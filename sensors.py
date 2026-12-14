@@ -27,6 +27,7 @@ def measure_distance(track, x, y, angle):
 
 def car_front(car):
     """The point at the front of the car, where the sensors start."""
+
     radians = math.radians(car.angle)
     front_x = car.x + (CAR_LENGTH / 2) * math.cos(radians)
     front_y = car.y + (CAR_LENGTH / 2) * math.sin(radians)
@@ -35,9 +36,8 @@ def car_front(car):
 
 def read_sensors(car, track):
     """Measure the distance to the wall in each sensor direction.
-
-    Returns a list of 5 distances and a list of 5 end points.
-    """
+    Returns a list of 5 distances and a list of 5 end points."""
+    
     front_x, front_y = car_front(car)
 
     distances = []
@@ -48,3 +48,7 @@ def read_sensors(car, track):
         ends.append(end)
 
     return distances, ends
+
+def distances_to_unit(distances):
+    """Turn distances in pixels into numbers between 0 and 1 for the agent."""
+    return np.array(distances, dtype=np.float32) / SENSOR_RANGE
