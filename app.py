@@ -5,12 +5,13 @@ import pygame, math
 from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE, ROAD_WIDTH
 from track import Track
 from car import Car
-from sensors import read_sensors, draw_sensors
+from sensors import read_sensors, draw_sensors, distances_to_unit
 
 
-def draw_info_box(screen, font, tool, slot, message):
-    """Small white box at the bottom left with the tool, slot and last message."""
-    text = f"Tool: {tool}   Slot: track{slot}   {message}"
+def draw_info_box(screen, font, tool, slot, message, distances):
+    """Small white box at the bottom left with the tool, slot, sensors and last message."""
+    sensors_text = " ".join(str(round(d)) for d in distances)
+    text = f"Tool: {tool}   Slot: track{slot}   Sensors: {sensors_text}   {message}"
     label = font.render(text, True, BLACK)
 
     text_pos = (30, HEIGHT - 44)
@@ -144,7 +145,7 @@ def main():
             pygame.draw.line(screen, BLACK, start_pos, end, 3)
             pygame.draw.circle(screen, BLACK, start_pos, 5)
 
-        draw_info_box(screen, font, tool, slot, message)
+        draw_info_box(screen, font, tool, slot, message, distances)
 
         pygame.display.flip()
         clock.tick(FPS)
