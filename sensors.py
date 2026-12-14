@@ -1,9 +1,9 @@
 """Ray casting for the 5 distance sensors."""
 
-import math
+import math, pygame
 import numpy as np
 
-from config import SENSOR_RANGE, SENSOR_STEP, SENSOR_ANGLES, CAR_LENGTH
+from config import BLACK, NEAR_WALL, SENSOR_RANGE, SENSOR_STEP, SENSOR_ANGLES, CAR_LENGTH, WHITE
 
 def measure_distance(track, x, y, angle):
     """Walk from (x, y) in the direction angle until leaving the road.
@@ -52,3 +52,18 @@ def read_sensors(car, track):
 def distances_to_unit(distances):
     """Turn distances in pixels into numbers between 0 and 1 for the agent."""
     return np.array(distances, dtype=np.float32) / SENSOR_RANGE
+
+def draw_sensors(screen, car, distances, ends):
+    """Draw each sensor ray from the front of the car to where it stopped."""
+    front = car_front(car)
+
+    for distance, end in zip(distances, ends):
+        if distance >= SENSOR_RANGE:
+            pygame.draw.line(screen, WHITE, front, end, 1)
+        elif distance < NEAR_WALL:
+            pygame.draw.line(screen, BLACK, front, end, 3)
+            pygame.draw.circle(screen, BLACK, end, 5)
+        else:
+            pygame.draw.line(screen, WHITE, front, end, 1)
+            pygame.draw.circle(screen, WHITE, end, 4)
+            pygame.draw.circle(screen, BLACK, end, 4, 1)

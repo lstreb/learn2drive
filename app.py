@@ -1,11 +1,12 @@
 """Pygame window, modes, panels and chart."""
 
-import pygame
+import pygame, math
 
-from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE
+from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE, ROAD_WIDTH
 from track import Track
 from car import Car
-from sensors import read_sensors, distances_to_unit
+from sensors import read_sensors, draw_sensors
+
 
 def draw_info_box(screen, font, tool, slot, message):
     """Small white box at the bottom left with the tool, slot and last message."""
@@ -19,6 +20,17 @@ def draw_info_box(screen, font, tool, slot, message):
     pygame.draw.rect(screen, BLACK, box, width=1, border_radius=6)
     screen.blit(label, text_pos)
 
+
+def draw_start_line(screen, start_pos, start_angle):
+    """White line across the road at the start position."""
+    angle = math.radians(start_angle)
+    side_x = -math.sin(angle) * ROAD_WIDTH / 2
+    side_y = math.cos(angle) * ROAD_WIDTH / 2
+    line_start = (start_pos[0] + side_x, start_pos[1] + side_y)
+    line_end = (start_pos[0] - side_x, start_pos[1] - side_y)
+    pygame.draw.line(screen, WHITE, line_start, line_end, 6)
+
+
 def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -29,12 +41,17 @@ def main():
     track = Track()
     track.load("track1")
     car = Car()
-    car.reset(730, 215, 180)
 
     drawing = False
     tool = "draw"
     slot = 1
     message = ""
+
+    start_pos = (730, 215)
+    start_angle = 180
+    placing = False
+
+    car.reset(start_pos[0], start_pos[1], start_angle)
 
     running = True
     while running:
@@ -43,28 +60,53 @@ def main():
                 running = False
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                drawing = True
-                track.paint(event.pos, erase=(tool == "erase"))
+                if tool == "car":
+                    if track.is_road(*event.pos):
+                        start_pos = event.pos
+                        placing = True
+                        message = "Drag to set the direction"
+                    else:
+                        message = "Place the car on the road"
+                else:
+                    drawing = True
+                    track.paint(event.pos, erase=(tool == "erase"))
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
                 x, y = event.pos
                 print(event.pos, "road" if track.is_road(x, y) else "grass")
 
             elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                if placing:
+                    placing = False
+                    car.reset(start_pos[0], start_pos[1], start_angle)
+                    message = "Car placed"
                 drawing = False
                 track.end_stroke()
 
-            elif event.type == pygame.MOUSEMOTION and drawing:
-                track.paint(event.pos, erase=(tool == "erase"))
+            elif event.type == pygame.MOUSEMOTION:
+                if placing:
+                    dx = event.pos[0] - start_pos[0]
+                    dy = event.pos[1] - start_pos[1]
+                    if dx != 0 or dy != 0:
+                        start_angle = math.degrees(math.atan2(dy, dx)) % 360
+                elif drawing:
+                    track.paint(event.pos, erase=(tool == "erase"))
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_d:
                     tool = "draw"
                 elif event.key == pygame.K_e:
                     tool = "erase"
+                elif event.key == pygame.K_p:
+                    tool = "car"
+                elif event.key == pygame.K_r:
+                    car.reset(start_pos[0], start_pos[1], start_angle)
+                    message = ""
                 elif event.key == pygame.K_c:
                     track.clear()
                     message = "Cleared"
+                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                    slot = event.key - pygame.K_0
                 elif event.key == pygame.K_s:
                     track.save(f"track{slot}")
                     message = f"Saved track{slot}"
@@ -80,18 +122,28 @@ def main():
             direction = -1
         elif keys[pygame.K_RIGHT]:
             direction = 1
-        car.change_direction(direction)
-        car.update()
+
+        if not placing:
+            car.change_direction(direction)
+            car.update()
+
+            if car.is_crashed(track):
+                car.speed = 0
+                message = "Crash"
 
         distances, ends = read_sensors(car, track)
-        print(distances_to_unit(distances))
-
-        if car.is_crashed(track):
-            car.speed = 0
-            message = "Crash"
 
         track.draw(screen)
+        draw_start_line(screen, start_pos, start_angle)
+        draw_sensors(screen, car, distances, ends)
         car.draw(screen)
+
+        if placing:
+            angle = math.radians(start_angle)
+            end = (start_pos[0] + 40 * math.cos(angle), start_pos[1] + 40 * math.sin(angle))
+            pygame.draw.line(screen, BLACK, start_pos, end, 3)
+            pygame.draw.circle(screen, BLACK, start_pos, 5)
+
         draw_info_box(screen, font, tool, slot, message)
 
         pygame.display.flip()
