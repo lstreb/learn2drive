@@ -5,6 +5,7 @@ import pygame
 from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE
 from track import Track
 from car import Car
+from sensors import measure_distance, read_sensors
 
 def draw_info_box(screen, font, tool, slot, message):
     """Small white box at the bottom left with the tool, slot and last message."""
@@ -81,6 +82,9 @@ def main():
             direction = 1
         car.change_direction(direction)
         car.update()
+
+        distances, ends = read_sensors(car, track)
+        print([round(d) for d in distances])
 
         if car.is_crashed(track):
             car.speed = 0
