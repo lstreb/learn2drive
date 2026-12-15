@@ -5,7 +5,8 @@ import pygame, math
 from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE, ROAD_WIDTH
 from track import Track
 from car import Car
-from sensors import read_sensors, draw_sensors, distances_to_unit
+from sensors import read_sensors, draw_sensors
+from progress import make_checkpoints, draw_checkpoints
 
 
 def draw_info_box(screen, font, tool, slot, message, distances):
@@ -41,6 +42,8 @@ def main():
 
     track = Track()
     track.load("track1")
+    checkpoints = make_checkpoints(track.path)
+    show_checkpoints = True
     car = Car()
 
     drawing = False
@@ -103,6 +106,8 @@ def main():
                 elif event.key == pygame.K_r:
                     car.reset(start_pos[0], start_pos[1], start_angle)
                     message = ""
+                elif event.key == pygame.K_k:
+                    show_checkpoints = not show_checkpoints
                 elif event.key == pygame.K_c:
                     track.clear()
                     message = "Cleared"
@@ -138,6 +143,8 @@ def main():
         draw_start_line(screen, start_pos, start_angle)
         draw_sensors(screen, car, distances, ends)
         car.draw(screen)
+        if show_checkpoints:                                  # NOVO
+            draw_checkpoints(screen, checkpoints)
 
         if placing:
             angle = math.radians(start_angle)
