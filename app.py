@@ -6,7 +6,7 @@ from config import WIDTH, HEIGHT, FPS, TITLE, BLACK, WHITE, ROAD_WIDTH
 from track import Track
 from car import Car
 from sensors import read_sensors, draw_sensors
-from progress import make_checkpoints, draw_checkpoints
+from progress import make_checkpoints, draw_checkpoints, LapTracker
 
 
 def draw_info_box(screen, font, tool, slot, message, distances):
@@ -45,6 +45,7 @@ def main():
     checkpoints = make_checkpoints(track.path)
     show_checkpoints = True
     car = Car()
+    tracker = LapTracker(checkpoints)
 
     drawing = False
     tool = "draw"
@@ -136,6 +137,12 @@ def main():
             if car.is_crashed(track):
                 car.speed = 0
                 message = "Crash"
+            else:
+                event = tracker.update(car)
+                if event == "checkpoint":
+                    message = f"CP {tracker.passed}/{len(tracker.checkpoints)}"
+                elif event == "lap":
+                    message = f"Lap {tracker.laps}: {tracker.last_lap:.1f}s (best {tracker.best_lap:.1f}s)"
 
         distances, ends = read_sensors(car, track)
 
