@@ -9,18 +9,30 @@ from sensors import read_sensors, draw_sensors
 from progress import make_checkpoints, draw_checkpoints, LapTracker
 
 
-def draw_info_box(screen, font, tool, slot, message, distances):
-    """Small white box at the bottom left with the tool, slot, sensors and last message."""
+def draw_info_box(screen, font, tool, slot, message, distances, tracker=None):
+    """White box at the bottom left: tools and sensors on top, lap progress below."""
     sensors_text = " ".join(str(round(d)) for d in distances)
-    text = f"Tool: {tool}   Slot: track{slot}   Sensors: {sensors_text}   {message}"
-    label = font.render(text, True, BLACK)
+    lines = [f"Tool: {tool}   Slot: track{slot}   Sensors: {sensors_text}   {message}"]
 
-    text_pos = (30, HEIGHT - 44)
-    box = label.get_rect(topleft=text_pos).inflate(20, 12)
+    if tracker is not None:
+        total = len(tracker.checkpoints)
+        lap_time = tracker.frames / FPS
+        best = f"{tracker.best_lap:.1f}s" if tracker.best_lap is not None else "—"
+        lines.append(f"CP {tracker.passed}/{total}   Laps {tracker.laps}   Time {lap_time:.1f}s   Best {best}")
 
+    labels = [font.render(line, True, BLACK) for line in lines]
+    height = sum(label.get_height() for label in labels)
+    width = max(label.get_width() for label in labels)
+    top = HEIGHT - 30 - height
+
+    box = pygame.Rect(30, top, width, height).inflate(20, 12)
     pygame.draw.rect(screen, WHITE, box, border_radius=6)
     pygame.draw.rect(screen, BLACK, box, width=1, border_radius=6)
-    screen.blit(label, text_pos)
+
+    y = top
+    for label in labels:
+        screen.blit(label, (30, y))
+        y += label.get_height()
 
 
 def draw_start_line(screen, start_pos, start_angle):
@@ -167,7 +179,7 @@ def main():
             pygame.draw.line(screen, BLACK, start_pos, end, 3)
             pygame.draw.circle(screen, BLACK, start_pos, 5)
 
-        draw_info_box(screen, font, tool, slot, message, distances)
+        draw_info_box(screen, font, tool, slot, message, distances, tracker)
 
         pygame.display.flip()
         clock.tick(FPS)
