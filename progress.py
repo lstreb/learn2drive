@@ -81,11 +81,19 @@ class LapTracker:
             self.next_index = (nearest + 1) % len(self.checkpoints)
 
     def update(self, car):
-        """Call once per frame. Returns "checkpoint", "lap" or None."""
+        """Call once per frame. Returns "checkpoint", "lap", "backwards" or None."""
         if not self.checkpoints:
             return None
 
         self.frames += 1
+
+        # Did the car go back to a checkpoint it already left behind?
+        # We look 3 back: the car counts a checkpoint about 35 px before it,
+        # so the one 2 back is still close behind the car at that moment.
+        if len(self.checkpoints) >= 4:
+            behind = self.checkpoints[(self.next_index - 3) % len(self.checkpoints)]
+            if math.dist((car.x, car.y), behind) < ROAD_WIDTH / 2:
+                return "backwards"
 
         target = self.checkpoints[self.next_index]
         if math.dist((car.x, car.y), target) >= ROAD_WIDTH / 2:

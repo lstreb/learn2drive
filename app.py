@@ -149,6 +149,8 @@ def main():
                     message = f"CP {tracker.passed}/{len(tracker.checkpoints)}"
                 elif event == "lap":
                     message = f"Lap {tracker.laps}: {tracker.last_lap:.1f}s (best {tracker.best_lap:.1f}s)"
+                elif event == "backwards":
+                    message = "Wrong way"
 
         distances, ends = read_sensors(car, track)
 
