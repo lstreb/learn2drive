@@ -35,3 +35,41 @@ You draw a track with the mouse, place the car, and watch a Deep Q-Network (DQN)
 ## 🔍 How it works
 
 > 🚧 **IN PROGRESS** — This project is currently under development.
+
+## ▶️ How to run
+ 
+### 1. Requirements
+ 
+- **Python 3.10 or newer**. Check it with `python3 --version` (macOS / Linux) or `python --version` (Windows).
+ 
+### 2. Create and activate a virtual environment
+ 
+Run these from inside the `learn2drive` folder.
+ 
+**macOS / Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+ 
+**Windows**
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+ 
+The terminal line should now start with `(.venv)`. Activate it again every time you open a new terminal. You only need to create it once.
+ 
+### 3. Install the dependencies
+ 
+```bash
+pip install -r requirements.txt
+```
+ 
+### 4. Run the app
+ 
+```bash
+python app.py
+```
+ 
+Always run it from inside the `learn2drive` folder, so it finds `config.py` and the `tracks/` folder. The app opens with `track1` loaded and the car already driving.
