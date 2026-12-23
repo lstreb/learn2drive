@@ -57,6 +57,7 @@ def main():
     placing = False
 
     car.reset(start_pos[0], start_pos[1], start_angle)
+    tracker.reset(start_pos, start_angle)
 
     running = True
     while running:
@@ -84,6 +85,7 @@ def main():
                 if placing:
                     placing = False
                     car.reset(start_pos[0], start_pos[1], start_angle)
+                    tracker.reset(start_pos, start_angle)
                     message = "Car placed"
                 drawing = False
                 track.end_stroke()
@@ -106,6 +108,7 @@ def main():
                     tool = "car"
                 elif event.key == pygame.K_r:
                     car.reset(start_pos[0], start_pos[1], start_angle)
+                    tracker.reset(start_pos, start_angle)
                     message = ""
                 elif event.key == pygame.K_k:
                     show_checkpoints = not show_checkpoints
@@ -119,6 +122,9 @@ def main():
                     message = f"Saved track{slot}"
                 elif event.key == pygame.K_l:
                     if track.load(f"track{slot}"):
+                        checkpoints = make_checkpoints(track.path)
+                        tracker = LapTracker(checkpoints)
+                        tracker.reset(start_pos, start_angle)
                         message = f"Loaded track{slot}"
                     else:
                         message = f"track{slot} not found"
@@ -148,10 +154,10 @@ def main():
 
         track.draw(screen)
         draw_start_line(screen, start_pos, start_angle)
+        if show_checkpoints:
+            draw_checkpoints(screen, tracker.checkpoints, tracker.next_index)
         draw_sensors(screen, car, distances, ends)
         car.draw(screen)
-        if show_checkpoints:                                  # NOVO
-            draw_checkpoints(screen, checkpoints)
 
         if placing:
             angle = math.radians(start_angle)
