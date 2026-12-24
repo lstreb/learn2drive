@@ -58,6 +58,7 @@ MAX_STEPS = 2000         # step limit per episode
 REWARD_CHECKPOINT = 10.0
 REWARD_LAP = 100.0
 REWARD_CRASH = -100.0
+REWARD_BACKWARDS = -100.0
 REWARD_STEP = -0.01      # small penalty per step (set to 0 to turn off)
 
 # ---------------------------------------------------------------------------
