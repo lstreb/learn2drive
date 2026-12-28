@@ -69,16 +69,16 @@ def main():
     top_bar = ButtonBar(20, 20, [list(mode_buttons.values()), [reset_button]],
                         title="Learn2Drive", title_font=title_font)
 
-    # Second bar: the options of the current mode, just under the top bar.
     small = {"height": 32, "padding": 10}
     options_y = top_bar.rect.bottom + 8
 
     draw_button = Button("Draw", ui_font, **small)
     erase_button = Button("Erase", ui_font, **small)
+    clear_button = Button("Clear", ui_font, outlined=True, **small)
     slot_buttons = {n: Button(f"Track {n}", ui_font, **small) for n in (1, 2, 3)}
     save_button = Button("Save", ui_font, outlined=True, **small)
     load_button = Button("Load", ui_font, outlined=True, **small)
-    edit_bar = ButtonBar(20, options_y, [[draw_button, erase_button],
+    edit_bar = ButtonBar(20, options_y, [[draw_button, erase_button, clear_button],
                                          list(slot_buttons.values()),
                                          [save_button, load_button]])
 
@@ -93,20 +93,23 @@ def main():
     eval_bar_idle = ButtonBar(20, options_y, [list(eval_slot_buttons.values()), [run_eval_button]])
     eval_bar_running = ButtonBar(20, options_y, [list(eval_slot_buttons.values()), [stop_eval_button]])
 
-    track = Track()
-    track.load("track1")
-    checkpoints = make_checkpoints(track.path)
-    show_checkpoints = True
+    track = Track()                     # starts empty: the user draws or loads a track
     car = Car()
-    tracker = LapTracker(checkpoints)
+    tracker = LapTracker([])
+    car_placed = False
+    start_pos = None
+    start_angle = 0
+    placing = False
 
-    drawing = False
     mode = "edit"
     tool = "draw"
     slot = 1
+    eval_slot = 2
     training = False
     evaluating = False
-    eval_slot = 2
+    drawing = False
+    show_checkpoints = False
+    message = "Draw a track: drag on the grass in one stroke, ending where you started"
 
     def current_options_bar():
         """The second bar for the current mode, or None if the mode has no options."""
@@ -117,14 +120,6 @@ def main():
         if mode == "evaluate":
             return eval_bar_running if evaluating else eval_bar_idle
         return None
-    message = ""
-
-    start_pos = (730, 215)
-    start_angle = 180
-    placing = False
-
-    car.reset(start_pos[0], start_pos[1], start_angle)
-    tracker.reset(start_pos, start_angle)
 
     running = True
     while running:
@@ -133,39 +128,56 @@ def main():
                 running = False
 
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                options_bar = current_options_bar()
+
                 if top_bar.contains(event.pos):
                     clicked = top_bar.button_at(event.pos)
                     if clicked is reset_button:
-                        car.reset(start_pos[0], start_pos[1], start_angle)
-                        tracker.reset(start_pos, start_angle)
-                        message = ""
+                        if car_placed:
+                            car.reset(start_pos[0], start_pos[1], start_angle)
+                            tracker.reset(start_pos, start_angle)
+                            message = ""
+                        else:
+                            message = "Place the car first"
                     else:
                         for key, button in mode_buttons.items():
-                            if clicked is button:
+                            if clicked is button and key != mode:
+                                if mode == "edit":
+                                    tracker = LapTracker(make_checkpoints(track.path))
+                                    if car_placed:
+                                        tracker.reset(start_pos, start_angle)
                                 mode = key
                                 training = False
                                 evaluating = False
                                 message = ""
-                elif current_options_bar() is not None and current_options_bar().contains(event.pos):
-                    clicked = current_options_bar().button_at(event.pos)
+
+                elif options_bar is not None and options_bar.contains(event.pos):
+                    clicked = options_bar.button_at(event.pos)
                     if clicked is draw_button:
                         tool = "draw"
                     elif clicked is erase_button:
                         tool = "erase"
+                    elif clicked is clear_button:
+                        track.clear()
+                        car_placed = False
+                        message = "Cleared"
                     elif clicked is save_button:
                         track.save(f"track{slot}")
                         message = f"Saved track{slot}"
                     elif clicked is load_button:
                         if track.load(f"track{slot}"):
-                            checkpoints = make_checkpoints(track.path)
-                            tracker = LapTracker(checkpoints)
-                            tracker.reset(start_pos, start_angle)
-                            message = f"Loaded track{slot}"
+                            car_placed = False
+                            message = f"Loaded track{slot}. Now place the car."
                         else:
                             message = f"track{slot} not found"
                     elif clicked is start_train_button:
-                        training = True
-                        message = "Training is added in the next phase"
+                        if track.is_empty():
+                            message = "Draw a track first"
+                        elif not car_placed:
+                            message = "Place the car first"
+                        else:
+                            training = True
+                            message = "Training is added in the next phase"
                     elif clicked is pause_train_button:
                         training = False
                         message = ""
@@ -181,25 +193,27 @@ def main():
                     for n, button in eval_slot_buttons.items():
                         if clicked is button:
                             eval_slot = n
+
                 elif mode == "car":
                     if track.is_road(*event.pos):
                         start_pos = event.pos
                         placing = True
                         message = "Drag to set the direction"
+                    elif track.is_empty():
+                        message = "Draw a track first"
                     else:
                         message = "Place the car on the road"
+
                 elif mode == "edit":
                     drawing = True
                     track.paint(event.pos, erase=(tool == "erase"))
 
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
-                x, y = event.pos
-                print(event.pos, "road" if track.is_road(x, y) else "grass")
-
             elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
                 if placing:
                     placing = False
+                    car_placed = True
                     car.reset(start_pos[0], start_pos[1], start_angle)
+                    tracker = LapTracker(make_checkpoints(track.path))
                     tracker.reset(start_pos, start_angle)
                     message = "Car placed"
                 drawing = False
@@ -214,46 +228,12 @@ def main():
                 elif drawing:
                     track.paint(event.pos, erase=(tool == "erase"))
 
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_d:
-                    mode = "edit"
-                    tool = "draw"
-                elif event.key == pygame.K_e:
-                    mode = "edit"
-                    tool = "erase"
-                elif event.key == pygame.K_p:
-                    mode = "car"
-                elif event.key == pygame.K_r:
-                    car.reset(start_pos[0], start_pos[1], start_angle)
-                    tracker.reset(start_pos, start_angle)
-                    message = ""
-                elif event.key == pygame.K_k:
-                    show_checkpoints = not show_checkpoints
-                elif event.key == pygame.K_c:
-                    track.clear()
-                    message = "Cleared"
-                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                    slot = event.key - pygame.K_0
-                elif event.key == pygame.K_s:
-                    track.save(f"track{slot}")
-                    message = f"Saved track{slot}"
-                elif event.key == pygame.K_l:
-                    if track.load(f"track{slot}"):
-                        checkpoints = make_checkpoints(track.path)
-                        tracker = LapTracker(checkpoints)
-                        tracker.reset(start_pos, start_angle)
-                        message = f"Loaded track{slot}"
-                    else:
-                        message = f"track{slot} not found"
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_k:
+                show_checkpoints = not show_checkpoints      # developer shortcut
 
-        keys = pygame.key.get_pressed()
-        direction = 0
-        if keys[pygame.K_LEFT]:
-            direction = -1
-        elif keys[pygame.K_RIGHT]:
-            direction = 1
-
-        if not placing:
+        driving = car_placed and ((mode == "train" and training) or (mode == "evaluate" and evaluating))
+        if driving and car.speed > 0:
+            direction = 0           # the agent will choose the direction here
             car.change_direction(direction)
             car.update()
 
@@ -261,22 +241,24 @@ def main():
                 car.speed = 0
                 message = "Crash"
             else:
-                event = tracker.update(car)
-                if event == "checkpoint":
+                progress = tracker.update(car)
+                if progress == "checkpoint":
                     message = f"CP {tracker.passed}/{len(tracker.checkpoints)}"
-                elif event == "lap":
+                elif progress == "lap":
                     message = f"Lap {tracker.laps}: {tracker.last_lap:.1f}s (best {tracker.best_lap:.1f}s)"
-                elif event == "backwards":
+                elif progress == "backwards":
                     message = "Wrong way"
 
-        distances, ends = read_sensors(car, track)
-
         track.draw(screen)
-        draw_start_line(screen, start_pos, start_angle)
         if show_checkpoints:
             draw_checkpoints(screen, tracker.checkpoints, tracker.next_index)
-        draw_sensors(screen, car, distances, ends)
-        car.draw(screen)
+
+        distances = []
+        if car_placed and not placing:
+            distances, ends = read_sensors(car, track)
+            draw_start_line(screen, start_pos, start_angle)
+            draw_sensors(screen, car, distances, ends)
+            car.draw(screen)
 
         if placing:
             angle = math.radians(start_angle)

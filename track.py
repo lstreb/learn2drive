@@ -71,6 +71,11 @@ class Track:
         self.run_rebuild()
         screen.blit(self.surface, (0, 0))
 
+    def is_empty(self):
+        """True if there is no road at all."""
+        self.run_rebuild()
+        return self.mask.count() == 0
+
     def is_road(self, x, y):
         """True if the pixel (x, y) is road. Outside the window counts as not road."""
         self.run_rebuild()
