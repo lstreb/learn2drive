@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from config import HIDDEN_SIZE, BUFFER_SIZE, LR
+from config import HIDDEN_SIZE, BUFFER_SIZE, LR, GAMMA, BATCH_SIZE, WARMUP
 
 
 class QNetwork(nn.Module):
@@ -25,7 +25,8 @@ class QNetwork(nn.Module):
 
     def forward(self, x):
         return self.layers(x)
-    
+
+
 class ReplayBuffer:
     """Remembers past steps so the agent can learn from a random mix of them."""
 
@@ -51,7 +52,8 @@ class ReplayBuffer:
 
     def __len__(self):
         return len(self.memory)
-    
+
+
 class DQNAgent:
     """The learning agent: a Q-network, a target network and a replay buffer."""
 
@@ -67,3 +69,39 @@ class DQNAgent:
         self.optimizer = torch.optim.Adam(self.q_net.parameters(), lr=LR)
         self.buffer = ReplayBuffer()
         self.train_steps = 0
+
+    def select_action(self, obs, epsilon):
+        """Pick an action: random with probability epsilon, otherwise the best Q-value."""
+        if random.random() < epsilon:
+            return random.randrange(self.n_actions)
+
+        with torch.no_grad():
+            obs_tensor = torch.tensor(obs, dtype=torch.float32, device=self.device)
+            q_values = self.q_net(obs_tensor)
+            return q_values.argmax().item()
+
+    def train_step(self):
+        """Learn from one random batch of past steps. Returns the loss, or None if it didn't train."""
+        if len(self.buffer) < WARMUP:
+            return None
+
+        obs, actions, rewards, next_obs, dones = self.buffer.sample(BATCH_SIZE, self.device)
+
+        # What the Q-network currently says about the actions that were taken.
+        q_values = self.q_net(obs)
+        q_taken = q_values.gather(1, actions.unsqueeze(1)).squeeze(1)
+
+        # What it should say: reward now + the best that can be done afterwards.
+        with torch.no_grad():
+            next_q = self.target_net(next_obs).max(1)[0]
+            target = rewards + GAMMA * next_q * (1 - dones)
+
+        loss = nn.functional.smooth_l1_loss(q_taken, target)
+
+        self.optimizer.zero_grad()
+        loss.backward()
+        nn.utils.clip_grad_norm_(self.q_net.parameters(), 10)
+        self.optimizer.step()
+
+        self.train_steps += 1
+        return loss.item()
