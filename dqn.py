@@ -1,5 +1,6 @@
 """Q-network, replay buffer and DQN agent."""
 
+import os
 import random
 from collections import deque
 
@@ -7,7 +8,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from config import HIDDEN_SIZE, BUFFER_SIZE, LR, GAMMA, BATCH_SIZE, WARMUP
+from config import HIDDEN_SIZE, BUFFER_SIZE, LR, GAMMA, BATCH_SIZE, WARMUP, TARGET_UPDATE
 
 
 class QNetwork(nn.Module):
@@ -104,4 +105,21 @@ class DQNAgent:
         self.optimizer.step()
 
         self.train_steps += 1
+        if self.train_steps % TARGET_UPDATE == 0:
+            self.target_net.load_state_dict(self.q_net.state_dict())
         return loss.item()
+    
+    def save(self, path):
+        """Save the Q-network's weights to a file."""
+
+        folder = os.path.dirname(path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        torch.save(self.q_net.state_dict(), path)
+
+    def load(self, path):
+        """Load weights saved with save() into both networks."""
+        
+        weights = torch.load(path, map_location=self.device, weights_only=True)
+        self.q_net.load_state_dict(weights)
+        self.target_net.load_state_dict(weights)
