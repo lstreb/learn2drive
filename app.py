@@ -9,7 +9,15 @@ from track import Track
 from car import Car
 from sensors import read_sensors, draw_sensors
 from progress import make_checkpoints, draw_checkpoints, LapTracker
-from ui import Button, ButtonBar
+from ui import Button, ButtonBar, make_panel_fonts, draw_panel
+
+def fmt(value, pattern):
+    """Format a number for the panel, or a dash if there is no value yet.
+
+    Example: fmt(21.34, "{:.1f}s") -> "21.3s", fmt(None, "{:.1f}s") -> "—"
+    """
+    return "—" if value is None else pattern.format(value)
+
 
 MODES = [
     ("edit", "Edit Track"),
@@ -63,6 +71,7 @@ def main():
     font = pygame.font.SysFont("arial", 15)
     ui_font = pygame.font.SysFont("arial", 13)
     title_font = pygame.font.SysFont("arial", 13, bold=True)
+    panel_fonts = make_panel_fonts()
 
     mode_buttons = {key: Button(label, ui_font) for key, label in MODES}
     reset_button = Button("Reset", ui_font, outlined=True)
@@ -93,7 +102,7 @@ def main():
     eval_bar_idle = ButtonBar(20, options_y, [list(eval_slot_buttons.values()), [run_eval_button]])
     eval_bar_running = ButtonBar(20, options_y, [list(eval_slot_buttons.values()), [stop_eval_button]])
 
-    track = Track()                     # starts empty: the user draws or loads a track
+    track = Track()
     car = Car()
     tracker = LapTracker([])
     car_placed = False
@@ -109,6 +118,12 @@ def main():
     evaluating = False
     drawing = False
     show_checkpoints = False
+
+    train_stats = {"episode": 0, "reward": 0.0, "avg_reward": None,
+                   "success": None, "best_lap": None, "epsilon": 1.0,
+                   "avg_history": []}
+    eval_stats = {"laps": 0, "success": None, "last_lap": None, "best_lap": None,
+                  "lap_times": []}
     message = "Draw a track: drag on the grass in one stroke, ending where you started"
 
     def current_options_bar():
@@ -229,11 +244,11 @@ def main():
                     track.paint(event.pos, erase=(tool == "erase"))
 
             elif event.type == pygame.KEYDOWN and event.key == pygame.K_k:
-                show_checkpoints = not show_checkpoints      # developer shortcut
+                show_checkpoints = not show_checkpoints
 
         driving = car_placed and ((mode == "train" and training) or (mode == "evaluate" and evaluating))
         if driving and car.speed > 0:
-            direction = 0           # the agent will choose the direction here
+            direction = 0
             car.change_direction(direction)
             car.update()
 
@@ -282,6 +297,40 @@ def main():
         options_bar = current_options_bar()
         if options_bar is not None:
             options_bar.draw(screen)
+
+        if mode == "evaluate":
+            status = "Evaluating" if evaluating else "Paused"
+            metrics = [
+                ("Track", f"T{eval_slot}"),
+                ("Laps", str(eval_stats["laps"])),
+                ("Success", fmt(eval_stats["success"], "{:.0f}%")),
+                ("Last lap", fmt(eval_stats["last_lap"], "{:.1f}s")),
+                ("Best lap", fmt(eval_stats["best_lap"], "{:.1f}s")),
+                ("ε", "0.00"),
+            ]
+            lap_times = eval_stats["lap_times"][-40:]
+            chart = {"title": "Lap time per run (s)", "values": lap_times,
+                     "first": "run 1", "last": f"run {len(lap_times)}"}
+            draw_panel(screen, panel_fonts, "Evaluation · ε = 0", status, evaluating, metrics,
+                       dark=True, chart=chart)
+        else:
+            if mode == "train":
+                status = "Training" if training else "Paused"
+            else:
+                status = "Idle"
+            metrics = [
+                ("Episode", str(train_stats["episode"])),
+                ("Reward", f"{train_stats['reward']:.1f}"),
+                ("Avg 50", fmt(train_stats["avg_reward"], "{:.1f}")),
+                ("Success", fmt(train_stats["success"], "{:.0f}%")),
+                ("Best lap", fmt(train_stats["best_lap"], "{:.1f}s")),
+                ("ε", f"{train_stats['epsilon']:.2f}"),
+            ]
+            history = train_stats["avg_history"][-200:]
+            first_episode = train_stats["episode"] - len(history) + 1
+            chart = {"title": "Avg reward", "values": history,
+                     "first": f"ep {first_episode}", "last": f"ep {train_stats['episode']}"}
+            draw_panel(screen, panel_fonts, "Training", status, training, metrics, chart=chart)
 
         pygame.display.flip()
         clock.tick(FPS)
